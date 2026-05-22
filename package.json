@@ -1,5 +1,5 @@
 {
-  "name": "vim",
+  "name": "vim-trainer",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
+    "@supabase/supabase-js": "^2.106.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.16.0",
     "monaco-vim": "^0.4.4",

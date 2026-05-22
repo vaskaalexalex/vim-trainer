@@ -1,8 +1,13 @@
-# Cursor Vim 30-Day Trainer
+# Vim Trainer
 
 Интерактивный тренажёр для `vscodevim.vim` в Cursor/VSCode. Цель — за 30 дней
 выучить режимы, навигацию, операторы, text objects, поиск, макросы и IDE-специфику
 без мыши.
+
+## Progress Sync
+
+Прогресс хранится в Supabase и синхронизируется после входа по email/password.
+Локальное хранилище используется только как кеш.
 
 ## Run
 
@@ -27,7 +32,7 @@ npm run preview
 - `src/data/lessons/index.ts` содержит 30 дней с theory, hotkeys, mnemonics и drills.
 - `src/components/VimEditor.tsx` запускает Monaco Editor + `monaco-vim`.
 - `src/components/DrillPanel.tsx` проверяет buffer, cursor и лимит keystrokes.
-- `src/store/progress.ts` хранит прогресс в `localStorage`.
+- `src/store/progress.ts` и `src/store/typing.ts` синхронизируют прогресс с Supabase.
 - `/cheatsheet` показывает только hotkeys из открытых дней.
 
 День N+1 открывается после 80% drill'ов дня N.

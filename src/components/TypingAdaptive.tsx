@@ -96,7 +96,7 @@ export function TypingAdaptive() {
                 Fix weak keys, dev words, and Vim commands.
               </h1>
               <p className="mt-3 max-w-2xl text-sm text-zinc-400">
-                Mistakes are stored locally. Tokens with worse hit/miss ratio appear more often;
+                Mistakes are synced to your account. Tokens with worse hit/miss ratio appear more often;
                 clean tokens cool down for a few minutes.
               </p>
             </div>

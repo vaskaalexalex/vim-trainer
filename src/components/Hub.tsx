@@ -1,6 +1,7 @@
 import { ArrowRight, Code2, Keyboard } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { lessons } from '../data/lessons'
+import { supabase } from '../lib/supabase'
 import { getLessonCompletion, useProgressStore } from '../store/progress'
 import { getTypingProgress, getWeakCharacters, useTypingStore } from '../store/typing'
 import { ProgressBar } from './ProgressBar'
@@ -30,9 +31,18 @@ export function Hub() {
     <main className="min-h-screen bg-[radial-gradient(circle_at_top,#27272a_0,#09090b_52%)] px-4 py-8">
       <div className="mx-auto max-w-6xl">
         <header className="py-10">
-          <p className="font-mono text-sm uppercase tracking-[0.3em] text-amber-200">
-            Keyboard training hub
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="font-mono text-sm uppercase tracking-[0.3em] text-amber-200">
+              Keyboard training hub
+            </p>
+            <button
+              className="rounded-full border border-zinc-700 px-4 py-2 text-sm text-zinc-300 hover:border-zinc-500 hover:bg-zinc-900"
+              type="button"
+              onClick={() => void supabase?.auth.signOut()}
+            >
+              Sign out
+            </button>
+          </div>
           <h1 className="mt-3 max-w-4xl text-4xl font-black tracking-tight text-zinc-50 md:text-6xl">
             Learn Vim and developer touch typing in one place.
           </h1>

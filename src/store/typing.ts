@@ -1,6 +1,11 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { typingLevels } from '../data/typing/levels'
+import {
+  deleteAllTypingProgress,
+  fetchTypingProgress,
+  syncTypingProgress,
+} from '../lib/sync'
 
 export type CharStat = {
   hits: number
@@ -38,9 +43,12 @@ type TypingState = {
   tokenStats: Record<string, TokenStat>
   levelResults: Record<string, LevelResult>
   sessions: LevelResult[]
+  syncUserId: string | null
+  hydrateFromSupabase: (userId: string) => Promise<void>
   recordSession: (session: SessionReport) => void
   resetLevel: (id: string) => void
   resetAll: () => void
+  clearLocal: () => void
 }
 
 function mergeCounts<T extends CharStat | TokenStat>(
@@ -64,13 +72,83 @@ function mergeCounts<T extends CharStat | TokenStat>(
   return next
 }
 
+function mergeStats<T extends CharStat | TokenStat>(
+  local: Record<string, T>,
+  remote: Record<string, T>,
+) {
+  const merged: Record<string, T> = { ...remote }
+  Object.entries(local).forEach(([key, value]) => {
+    const current = merged[key]
+    merged[key] = {
+      hits: Math.max(value.hits, current?.hits ?? 0),
+      miss: Math.max(value.miss, current?.miss ?? 0),
+      lastSeen:
+        !current || new Date(value.lastSeen).getTime() > new Date(current.lastSeen).getTime()
+          ? value.lastSeen
+          : current.lastSeen,
+    } as T
+  })
+  return merged
+}
+
+function mergeLevelResult(local?: LevelResult, remote?: LevelResult) {
+  if (!local) return remote
+  if (!remote) return local
+
+  return {
+    wpm: Math.max(local.wpm, remote.wpm),
+    accuracy: Math.max(local.accuracy, remote.accuracy),
+    passed: local.passed || remote.passed,
+    completedAt:
+      new Date(local.completedAt).getTime() > new Date(remote.completedAt).getTime()
+        ? local.completedAt
+        : remote.completedAt,
+  }
+}
+
+function mergeLevelResults(
+  local: Record<string, LevelResult>,
+  remote: Record<string, LevelResult>,
+) {
+  const merged: Record<string, LevelResult> = { ...remote }
+  Object.entries(local).forEach(([levelId, result]) => {
+    merged[levelId] = mergeLevelResult(result, merged[levelId])!
+  })
+  return merged
+}
+
+function mergeSessions(local: LevelResult[], remote: LevelResult[]) {
+  const seen = new Set<string>()
+  return [...remote, ...local]
+    .filter((session) => {
+      const key = `${session.completedAt}:${session.wpm}:${session.accuracy}:${session.passed}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    .sort((left, right) => new Date(right.completedAt).getTime() - new Date(left.completedAt).getTime())
+    .slice(0, 20)
+}
+
 export const useTypingStore = create<TypingState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       charStats: {},
       tokenStats: {},
       levelResults: {},
       sessions: [],
+      syncUserId: null,
+      hydrateFromSupabase: async (userId) => {
+        const remote = await fetchTypingProgress(userId)
+        const merged = {
+          charStats: mergeStats(get().charStats, remote.charStats),
+          tokenStats: mergeStats(get().tokenStats, remote.tokenStats),
+          levelResults: mergeLevelResults(get().levelResults, remote.levelResults),
+          sessions: mergeSessions(get().sessions, remote.sessions),
+        }
+        set({ ...merged, syncUserId: userId })
+        await syncTypingProgress(userId, { ...merged, sessions: [] })
+      },
       recordSession: (session) =>
         set((state) => {
           const now = new Date().toISOString()
@@ -107,7 +185,13 @@ export const useTypingStore = create<TypingState>()(
           delete next[id]
           return { levelResults: next }
         }),
-      resetAll: () => set({ charStats: {}, tokenStats: {}, levelResults: {}, sessions: [] }),
+      resetAll: () => {
+        const userId = get().syncUserId
+        set({ charStats: {}, tokenStats: {}, levelResults: {}, sessions: [] })
+        if (userId) void deleteAllTypingProgress(userId)
+      },
+      clearLocal: () =>
+        set({ charStats: {}, tokenStats: {}, levelResults: {}, sessions: [], syncUserId: null }),
     }),
     {
       name: 'typing-trainer-v1',
@@ -120,6 +204,26 @@ export const useTypingStore = create<TypingState>()(
     },
   ),
 )
+
+useTypingStore.subscribe((state, previousState) => {
+  const userId = state.syncUserId
+  if (!userId) return
+
+  const stateChanged =
+    state.charStats !== previousState.charStats ||
+    state.tokenStats !== previousState.tokenStats ||
+    state.levelResults !== previousState.levelResults ||
+    state.sessions !== previousState.sessions
+
+  if (!stateChanged) return
+
+  void syncTypingProgress(userId, {
+    charStats: state.charStats,
+    tokenStats: state.tokenStats,
+    levelResults: state.levelResults,
+    sessions: state.sessions === previousState.sessions ? [] : state.sessions.slice(0, 1),
+  })
+})
 
 export function isTypingLevelUnlocked(
   levelId: string,

@@ -1,0 +1,20 @@
+#!/usr/bin/env sh
+set -eu
+
+message_file="$1"
+tmp_file="${message_file}.tmp"
+
+awk '
+  BEGIN { skip = 0 }
+  /Co-[Aa]uthored-[Bb]y:.*(Claude|Cursor|Anthropic|GPT|OpenAI|Codex|AI)/ { next }
+  /Generated-[Bb]y:.*(Claude|Cursor|Anthropic|GPT|OpenAI|Codex|AI)/ { next }
+  /Generated with .*(Claude|Cursor|Anthropic|GPT|OpenAI|Codex|AI)/ { next }
+  /🤖/ { gsub(/🤖/, "") }
+  { lines[++count] = $0 }
+  END {
+    while (count > 0 && lines[count] == "") count--
+    for (i = 1; i <= count; i++) print lines[i]
+  }
+' "$message_file" > "$tmp_file"
+
+mv "$tmp_file" "$message_file"

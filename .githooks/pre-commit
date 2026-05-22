@@ -1,0 +1,25 @@
+#!/usr/bin/env sh
+set -eu
+
+pattern='(Co-[Aa]uthored-[Bb]y|Claude|Anthropic|Generated with|Generated-[Bb]y).*'
+status=0
+
+git diff --cached --name-only --diff-filter=ACMR | while IFS= read -r file; do
+  case "$file" in
+    .githooks/*|package-lock.json|*.lock|*.md)
+      continue
+      ;;
+  esac
+
+  if [ ! -f "$file" ]; then
+    continue
+  fi
+
+  if git show ":$file" | LC_ALL=C grep -EIn "$pattern" >/dev/null 2>&1; then
+    echo "AI metadata found in staged file: $file" >&2
+    git show ":$file" | LC_ALL=C grep -EIn "$pattern" >&2 || true
+    status=1
+  fi
+done
+
+exit "$status"
